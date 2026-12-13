@@ -15,8 +15,8 @@ import {
   Package,
   Receipt,
   Search,
-  Store,
   Users,
+  X,
 } from 'lucide-react';
 import {
   clearDraftSession,
@@ -36,6 +36,7 @@ import { INITIAL_VOICE_SESSION, voiceReducer } from './state/voiceMachine';
 import type { BillItem, BillRecord, ClarificationPrompt, LanguageMode } from './types/billing';
 import { calculateLineTotalPaise, formatPaise, rupeesToPaise } from './utils/money';
 import { VoiceBillingCounter } from './VoiceBillingCounter';
+import { KiranaLogo } from './KiranaLogo';
 
 type ActiveView = 'landing' | 'billing' | 'dashboard';
 
@@ -627,59 +628,185 @@ export function App() {
 
   const speechSupported = adapter.isSupported();
 
-  // ================= VIEW 1: LANDING SCREEN =================
+  // ================= VIEW 1: UNIFIED LANDING SCREEN =================
   if (activeView === 'landing') {
     return (
-      <div className="app-viewport">
-        <main className="app-shell landing-shell">
-          <div className="landing-pattern" aria-hidden="true" />
-
-          <header className="landing-header">
-            <span className="ready-pill" role="status">
-              <span className="pulse-dot" aria-hidden="true" />
-              <span className="kn-text">ಬೆಂಗಳೂರು ಕಿರಾಣಿ • VOICE READY</span>
+      <div
+        style={{
+          minHeight: '100vh',
+          width: '100%',
+          backgroundColor: '#F3F4F6',
+          color: '#111318',
+          fontFamily: '"Inter", "Noto Sans Kannada", system-ui, sans-serif',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+        }}
+      >
+        <main
+          style={{
+            width: '100%',
+            maxWidth: '480px',
+            minHeight: '100vh',
+            backgroundColor: '#FFFFFF',
+            boxShadow: '0 0 0 1px #E5E7EB',
+            padding: '20px 24px 28px',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+          }}
+        >
+          <header
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            }}
+          >
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px',
+                padding: '6px 12px',
+                borderRadius: '9999px',
+                backgroundColor: '#111318',
+                color: '#C1EC64',
+                fontSize: '11px',
+                fontWeight: 700,
+                letterSpacing: '0.04em',
+              }}
+            >
+              <span
+                style={{
+                  width: '7px',
+                  height: '7px',
+                  borderRadius: '50%',
+                  backgroundColor: '#C1EC64',
+                }}
+              />
+              <span>ಬೆಂಗಳೂರು ಕಿರಾಣಿ • VOICE READY</span>
             </span>
 
             <button
               type="button"
-              className="chip-btn"
               onClick={() => setLang((prev) => (prev === 'kn' ? 'en' : 'kn'))}
-              aria-label="Toggle language"
+              style={{
+                padding: '6px 12px',
+                borderRadius: '9999px',
+                border: 'none',
+                backgroundColor: '#F3F4F6',
+                color: '#111318',
+                fontSize: '12px',
+                fontWeight: 600,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                cursor: 'pointer',
+              }}
             >
-              <Languages size={15} />
+              <Languages size={14} />
               <span>{lang === 'kn' ? 'ಕನ್ನಡ / EN' : 'EN / ಕನ್ನಡ'}</span>
             </button>
           </header>
 
-          <section className="landing-center" aria-label="Kirana Voice Launch">
+          <section
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              textAlign: 'center',
+              gap: '18px',
+              padding: '24px 0',
+            }}
+          >
             <button
               type="button"
-              className="logo-orbit-btn"
               onClick={enterBillingScreen}
               aria-label="Enter Kirana Voice Billing"
+              style={{
+                background: 'none',
+                border: 'none',
+                padding: 0,
+                cursor: 'pointer',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: '12px',
+              }}
             >
-              <span className="orbit-ring-outer" aria-hidden="true" />
-              <span className="orbit-ring-inner" aria-hidden="true" />
-              <div className="logo-medallion">
-                <Store size={34} strokeWidth={2.2} />
-                <span className="logo-rupee-tag">₹ VOICE</span>
+              <div
+                style={{
+                  padding: '14px',
+                  borderRadius: '28px',
+                  backgroundColor: '#F3F4F6',
+                  border: '1px solid #E5E7EB',
+                }}
+              >
+                <KiranaLogo size={72} />
               </div>
             </button>
 
             <div>
-              <h1 className="landing-title">KIRANA VOICE</h1>
-              <p className="landing-subtitle-kn">ಕನ್ನಡ ಧ್ವನಿ ಬಿಲ್ಲಿಂಗ್ ಸಹಾಯಕ</p>
+              <h1
+                style={{
+                  margin: 0,
+                  fontFamily: '"Space Grotesk", "Inter", sans-serif',
+                  fontSize: '30px',
+                  fontWeight: 800,
+                  letterSpacing: '-0.5px',
+                  color: '#111318',
+                }}
+              >
+                KIRANA VOICE
+              </h1>
+              <p
+                style={{
+                  margin: '4px 0 0',
+                  fontSize: '15px',
+                  fontWeight: 700,
+                  color: '#4B5563',
+                }}
+              >
+                ಕನ್ನಡ ಧ್ವನಿ ಬಿಲ್ಲಿಂಗ್ ಸಹಾಯಕ
+              </p>
             </div>
 
-            <p className="landing-desc">
+            <p
+              style={{
+                margin: 0,
+                maxWidth: '340px',
+                fontSize: '14px',
+                lineHeight: '21px',
+                color: '#4B5563',
+              }}
+            >
               {lang === 'kn'
                 ? 'ಕೌಂಟರ್‌ನಲ್ಲಿ ವಸ್ತುಗಳು, ಬೆಲೆ ಮತ್ತು ಸಂಖ್ಯೆ ಮಾತನಾಡಿ. ಸೆಕೆಂಡುಗಳಲ್ಲಿ ಡಿಜಿಟಲ್ ಖಾತಾ ಬಿಲ್ ಪಡೆಯಿರಿ.'
                 : 'Speak items, prices & quantities at your counter. Instant Khata bills in seconds.'}
             </p>
           </section>
 
-          <footer className="landing-footer">
-            <button type="button" className="btn-primary full-width" onClick={enterBillingScreen}>
+          <footer style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <button
+              type="button"
+              onClick={enterBillingScreen}
+              style={{
+                width: '100%',
+                minHeight: '52px',
+                borderRadius: '14px',
+                border: 'none',
+                backgroundColor: '#C1EC64',
+                color: '#111318',
+                fontSize: '15px',
+                fontWeight: 800,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px',
+                cursor: 'pointer',
+              }}
+            >
               <Mic size={18} />
               <span>{lang === 'kn' ? 'ಬಿಲ್ಲಿಂಗ್ ತೆರೆಯಿರಿ / Open Billing' : 'Open Voice Billing'}</span>
               <ArrowRight size={17} />
@@ -687,8 +814,22 @@ export function App() {
 
             <button
               type="button"
-              className="landing-secondary-link"
               onClick={() => setActiveView('dashboard')}
+              style={{
+                width: '100%',
+                minHeight: '46px',
+                borderRadius: '14px',
+                border: 'none',
+                backgroundColor: '#F3F4F6',
+                color: '#111318',
+                fontSize: '13px',
+                fontWeight: 700,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px',
+                cursor: 'pointer',
+              }}
             >
               <Receipt size={16} />
               <span>
@@ -703,7 +844,7 @@ export function App() {
     );
   }
 
-  // ================= VIEW 2: PRESENTATIONAL RETAIL COUNTER =================
+  // ================= VIEW 2: UNIFIED VOICE BILLING COUNTER =================
   if (activeView === 'billing') {
     return (
       <VoiceBillingCounter
@@ -757,112 +898,308 @@ export function App() {
     );
   }
 
-  // ================= VIEW 3: DASHBOARD & SAVED BILLS =================
+  // ================= VIEW 3: UNIFIED HISTORY & DASHBOARD =================
   return (
-    <div className="app-viewport">
-      <div className="app-shell">
-        <div className="ledger-backdrop" aria-hidden="true" />
+    <div
+      style={{
+        minHeight: '100vh',
+        width: '100%',
+        backgroundColor: '#F3F4F6',
+        color: '#111318',
+        fontFamily: '"Inter", "Noto Sans Kannada", system-ui, sans-serif',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+      }}
+    >
+      <div
+        style={{
+          width: '100%',
+          maxWidth: '480px',
+          minHeight: '100vh',
+          backgroundColor: '#FFFFFF',
+          boxShadow: '0 0 0 1px #E5E7EB',
+          display: 'flex',
+          flexDirection: 'column',
+        }}
+      >
+        <header
+          style={{
+            padding: '16px 24px 12px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '8px',
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => setActiveView('landing')}
+            style={{
+              background: 'none',
+              border: 'none',
+              padding: 0,
+              textAlign: 'left',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '10px',
+            }}
+          >
+            <KiranaLogo size={36} />
+            <div style={{ display: 'flex', flexDirection: 'column' }}>
+              <h1
+                style={{
+                  margin: 0,
+                  fontFamily: '"Space Grotesk", "Inter", sans-serif',
+                  fontSize: '19px',
+                  lineHeight: '22px',
+                  letterSpacing: '-0.3px',
+                  fontWeight: 800,
+                  color: '#111318',
+                }}
+              >
+                KIRANA VOICE
+              </h1>
+              <span style={{ fontSize: '12px', lineHeight: '16px', color: '#4B5563' }}>
+                {lang === 'kn' ? 'ಕನ್ನಡ ಧ್ವನಿ ಬಿಲ್ಲಿಂಗ್' : 'Kannada Voice Billing'}
+              </span>
+            </div>
+          </button>
 
-        <div className="sticky-shell">
-          <header className="top-bar">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <button
               type="button"
-              className="brand-btn"
-              onClick={() => setActiveView('landing')}
-              title="Back to Launch Screen"
-            >
-              <h1 className="brand-title">KIRANA VOICE</h1>
-              <p className="brand-sub">
-                {lang === 'kn'
-                  ? 'ಕನ್ನಡ ಧ್ವನಿ ಬಿಲ್ಲಿಂಗ್ • ಬೆಂಗಳೂರು ಕಿರಾಣಿ'
-                  : 'Multilingual Voice Billing • Bengaluru Kirana'}
-              </p>
-            </button>
-
-            <button
-              type="button"
-              className="chip-btn"
               onClick={() => setLang((prev) => (prev === 'kn' ? 'en' : 'kn'))}
-              aria-label="Toggle language"
+              style={{
+                padding: '6px 11px',
+                borderRadius: '9999px',
+                border: 'none',
+                backgroundColor: '#F3F4F6',
+                color: '#111318',
+                fontSize: '12px',
+                fontWeight: 600,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                cursor: 'pointer',
+              }}
             >
-              <Languages size={15} />
+              <Languages size={14} />
               <span>{lang === 'kn' ? 'ಕನ್ನಡ / EN' : 'EN / ಕನ್ನಡ'}</span>
             </button>
-          </header>
-
-          <nav className="nav-tabs" aria-label="Kirana Voice views">
             <button
               type="button"
-              className="nav-tab"
               onClick={() => setActiveView('billing')}
+              style={{
+                padding: '6px 12px',
+                borderRadius: '9999px',
+                border: 'none',
+                backgroundColor: '#C1EC64',
+                color: '#111318',
+                fontSize: '12px',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
             >
-              <Mic size={17} />
-              <span>{lang === 'kn' ? 'ಬಿಲ್ಲಿಂಗ್ (Billing)' : 'Billing'}</span>
+              Billing
             </button>
-            <button
-              type="button"
-              className="nav-tab active"
-              onClick={() => setActiveView('dashboard')}
-            >
-              <Receipt size={17} />
-              <span>{lang === 'kn' ? 'ಇತಿಹಾಸ & ಡ್ಯಾಶ್‌ಬೋರ್ಡ್' : 'Dashboard & Bills'}</span>
-            </button>
-          </nav>
-        </div>
+          </div>
+        </header>
 
-        <main className="main-content">
-          <section className="kpi-grid">
-            <div className="card kpi-card">
-              <span>{lang === 'kn' ? 'ಇಂದಿನ ಮಾರಾಟ' : "Today's Sales"}</span>
-              <strong>{formatPaise(todaySalesPaise)}</strong>
+        <main
+          style={{
+            flex: 1,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '16px',
+            padding: '4px 24px 28px',
+          }}
+        >
+          <section style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+            <div
+              style={{
+                backgroundColor: '#111318',
+                color: '#FFFFFF',
+                borderRadius: '16px',
+                padding: '16px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '6px',
+              }}
+            >
+              <span style={{ fontSize: '12px', color: '#9CA3AF', fontWeight: 600 }}>
+                {lang === 'kn' ? 'ಇಂದಿನ ಮಾರಾಟ' : "Today's Sales"}
+              </span>
+              <strong
+                style={{
+                  fontFamily: '"Space Grotesk", "Inter", sans-serif',
+                  fontSize: '24px',
+                  fontWeight: 800,
+                  color: '#C1EC64',
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              >
+                {formatPaise(todaySalesPaise)}
+              </strong>
             </div>
-            <div className="card kpi-card">
-              <span>{lang === 'kn' ? 'ಇಂದಿನ ಬಿಲ್‌ಗಳು' : "Today's Bills"}</span>
-              <strong>{todayBillsCount}</strong>
+
+            <div
+              style={{
+                backgroundColor: '#F3F4F6',
+                color: '#111318',
+                borderRadius: '16px',
+                padding: '16px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '6px',
+              }}
+            >
+              <span style={{ fontSize: '12px', color: '#4B5563', fontWeight: 600 }}>
+                {lang === 'kn' ? 'ಇಂದಿನ ಬಿಲ್‌ಗಳು' : "Today's Bills"}
+              </span>
+              <strong
+                style={{
+                  fontFamily: '"Space Grotesk", "Inter", sans-serif',
+                  fontSize: '24px',
+                  fontWeight: 800,
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              >
+                {todayBillsCount}
+              </strong>
             </div>
           </section>
 
-          <section className="card">
-            <div className="section-head">
-              <h2>{lang === 'kn' ? 'ಉಳಿಸಿದ ಬಿಲ್‌ಗಳು' : 'Saved Billing History'}</h2>
-            </div>
+          <section
+            style={{
+              backgroundColor: '#F3F4F6',
+              borderRadius: '16px',
+              padding: '16px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '12px',
+            }}
+          >
+            <h2
+              style={{
+                margin: 0,
+                fontFamily: '"Space Grotesk", "Inter", sans-serif',
+                fontSize: '16px',
+                fontWeight: 700,
+              }}
+            >
+              {lang === 'kn' ? 'ಉಳಿಸಿದ ಬಿಲ್‌ಗಳು' : 'Saved Billing History'}
+            </h2>
 
-            <div className="search-box">
-              <Search size={17} />
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                backgroundColor: '#FFFFFF',
+                borderRadius: '10px',
+                padding: '8px 12px',
+              }}
+            >
+              <Search size={16} color="#4B5563" />
               <input
                 type="text"
                 placeholder={
                   lang === 'kn'
-                    ? 'ಬಿಲ್ ಸಂಖ್ಯೆ ಅಥವಾ ವಸ್ತುವಿನ ಹೆಸರು ಹುಡುಕಿ...'
-                    : 'Search bill number or item name...'
+                    ? 'ಬಿಲ್ ಸಂಖ್ಯೆ ಅಥವಾ ವಸ್ತು ಹುಡುಕಿ...'
+                    : 'Search bill number or item...'
                 }
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
+                style={{
+                  border: 'none',
+                  outline: 'none',
+                  width: '100%',
+                  fontSize: '13px',
+                  backgroundColor: 'transparent',
+                }}
               />
             </div>
 
             {filteredBills.length === 0 ? (
-              <p className="muted-empty">
+              <p
+                style={{
+                  margin: 0,
+                  fontSize: '13px',
+                  color: '#4B5563',
+                  textAlign: 'center',
+                  padding: '12px',
+                }}
+              >
                 {lang === 'kn' ? 'ಯಾವುದೇ ಉಳಿಸಿದ ಬಿಲ್‌ಗಳಿಲ್ಲ.' : 'No saved bills match yet.'}
               </p>
             ) : (
-              <div className="history-list">
-                {filteredBills.map((bill) => (
+              <div
+                style={{
+                  backgroundColor: '#FFFFFF',
+                  borderRadius: '12px',
+                  overflow: 'hidden',
+                }}
+              >
+                {filteredBills.map((bill, idx) => (
                   <button
                     key={bill.id}
                     type="button"
-                    className="history-row"
                     onClick={() => setSelectedHistoryBill(bill)}
+                    style={{
+                      width: '100%',
+                      padding: '12px 14px',
+                      border: 'none',
+                      borderBottom: idx < filteredBills.length - 1 ? '1px solid #E5E7EB' : 'none',
+                      backgroundColor: '#FFFFFF',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '8px',
+                      textAlign: 'left',
+                      cursor: 'pointer',
+                    }}
                   >
-                    <div>
-                      <strong>{bill.billNumber}</strong>
-                      <div className="item-meta">
+                    <div style={{ minWidth: 0 }}>
+                      <span
+                        style={{
+                          fontFamily: '"JetBrains Mono", monospace',
+                          fontSize: '11px',
+                          fontWeight: 700,
+                          padding: '2px 7px',
+                          borderRadius: '5px',
+                          backgroundColor: '#C1EC64',
+                          color: '#111318',
+                        }}
+                      >
+                        {bill.billNumber}
+                      </span>
+                      <div
+                        style={{
+                          fontSize: '13px',
+                          color: '#4B5563',
+                          marginTop: '4px',
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                        }}
+                      >
                         {bill.items.map((i) => i.productName).join(', ')}
                       </div>
                     </div>
-                    <div className="history-right">
-                      <strong className="mono-num">{formatPaise(bill.totalPaise)}</strong>
-                      <small>
+                    <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                      <strong
+                        style={{
+                          display: 'block',
+                          fontSize: '15px',
+                          fontWeight: 800,
+                          fontVariantNumeric: 'tabular-nums',
+                        }}
+                      >
+                        {formatPaise(bill.totalPaise)}
+                      </strong>
+                      <small style={{ fontSize: '11px', color: '#6B7280' }}>
                         {new Date(bill.completedAt ?? bill.createdAt).toLocaleTimeString()}
                       </small>
                     </div>
@@ -872,71 +1209,157 @@ export function App() {
             )}
 
             {selectedHistoryBill && (
-              <div className="detail-drawer">
-                <div className="section-head">
-                  <h3>
-                    <span className="mono-num">{selectedHistoryBill.billNumber}</span> Details
-                  </h3>
+              <div
+                style={{
+                  backgroundColor: '#FFFFFF',
+                  borderRadius: '12px',
+                  padding: '14px',
+                  border: '1.5px solid #111318',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '10px',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <strong style={{ fontSize: '14px' }}>
+                    {selectedHistoryBill.billNumber} Details
+                  </strong>
                   <button
                     type="button"
-                    className="btn-small-ghost"
                     onClick={() => setSelectedHistoryBill(null)}
+                    style={{
+                      border: 'none',
+                      backgroundColor: '#F3F4F6',
+                      borderRadius: '8px',
+                      padding: '4px 8px',
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      fontSize: '12px',
+                      fontWeight: 600,
+                    }}
                   >
-                    {lang === 'kn' ? 'ಮುಚ್ಚಿ' : 'Close'}
+                    <X size={14} />
+                    <span>Close</span>
                   </button>
                 </div>
-                <ul className="receipt-list">
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '13px' }}>
                   {selectedHistoryBill.items.map((it) => (
-                    <li key={it.id} className="receipt-line">
+                    <div key={it.id} style={{ display: 'flex', justifyContent: 'space-between' }}>
                       <span>
-                        {it.productName} × <span className="mono-num">{it.quantity}</span>
+                        {it.productName} × {it.quantity}
                       </span>
-                      <strong className="mono-num">{formatPaise(it.lineTotalPaise)}</strong>
-                    </li>
+                      <strong style={{ fontVariantNumeric: 'tabular-nums' }}>
+                        {formatPaise(it.lineTotalPaise)}
+                      </strong>
+                    </div>
                   ))}
-                </ul>
-                <div className="total-row">
-                  <span>{lang === 'kn' ? 'ಒಟ್ಟು' : 'Total'}</span>
-                  <strong>{formatPaise(selectedHistoryBill.totalPaise)}</strong>
+                </div>
+
+                <div
+                  style={{
+                    borderTop: '1px solid #E5E7EB',
+                    paddingTop: '8px',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    fontWeight: 800,
+                  }}
+                >
+                  <span>Total</span>
+                  <span style={{ fontVariantNumeric: 'tabular-nums' }}>
+                    {formatPaise(selectedHistoryBill.totalPaise)}
+                  </span>
                 </div>
               </div>
             )}
           </section>
 
-          <section className="card">
-            <h2>
-              {lang === 'kn'
-                ? 'ಮುಂಬರುವ ಮಾಡ್ಯೂಲ್‌ಗಳು (Preview Only)'
-                : 'Upcoming Modules (Preview Only)'}
+          <section
+            style={{
+              backgroundColor: '#F3F4F6',
+              borderRadius: '16px',
+              padding: '16px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '10px',
+            }}
+          >
+            <h2
+              style={{
+                margin: 0,
+                fontFamily: '"Space Grotesk", "Inter", sans-serif',
+                fontSize: '15px',
+                fontWeight: 700,
+              }}
+            >
+              {lang === 'kn' ? 'ಮುಂಬರುವ ಮಾಡ್ಯೂಲ್‌ಗಳು (Preview)' : 'Upcoming Modules (Preview)'}
             </h2>
-            <div className="preview-grid">
-              <div className="preview-card" aria-disabled="true">
-                <span className="preview-tag">PREVIEW — NOT ACTIVE</span>
-                <div className="preview-title">
-                  <Package size={17} />
-                  <strong>Inventory Mode</strong>
-                </div>
-                <p>Voice-based stock intake and automatic deductions alongside billing.</p>
-              </div>
 
-              <div className="preview-card" aria-disabled="true">
-                <span className="preview-tag">PREVIEW — NOT ACTIVE</span>
-                <div className="preview-title">
-                  <BarChart3 size={17} />
-                  <strong>Business Analytics</strong>
+            {[
+              {
+                icon: <Package size={15} />,
+                title: 'Inventory Mode',
+                desc: 'Voice-based stock intake & automatic deductions alongside billing.',
+              },
+              {
+                icon: <BarChart3 size={15} />,
+                title: 'Business Analytics',
+                desc: 'Sales trends, peak hours & restocking insights from saved bills.',
+              },
+              {
+                icon: <Users size={15} />,
+                title: 'Customer Insights',
+                desc: 'Kannada customer surveys & repeat-customer feedback.',
+              },
+            ].map((mod) => (
+              <div
+                key={mod.title}
+                style={{
+                  backgroundColor: '#FFFFFF',
+                  borderRadius: '12px',
+                  padding: '12px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '4px',
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      fontWeight: 700,
+                      fontSize: '13px',
+                    }}
+                  >
+                    {mod.icon}
+                    <span>{mod.title}</span>
+                  </div>
+                  <span
+                    style={{
+                      fontSize: '10px',
+                      fontWeight: 700,
+                      padding: '2px 6px',
+                      borderRadius: '4px',
+                      backgroundColor: '#F3F4F6',
+                      color: '#6B7280',
+                    }}
+                  >
+                    PREVIEW
+                  </span>
                 </div>
-                <p>Sales trends, peak hours, and restocking suggestions from saved bills.</p>
+                <p style={{ margin: 0, fontSize: '12px', color: '#4B5563' }}>{mod.desc}</p>
               </div>
-
-              <div className="preview-card" aria-disabled="true">
-                <span className="preview-tag">PREVIEW — NOT ACTIVE</span>
-                <div className="preview-title">
-                  <Users size={17} />
-                  <strong>Customer Insights</strong>
-                </div>
-                <p>Kannada customer surveys and repeat-customer feedback collection.</p>
-              </div>
-            </div>
+            ))}
           </section>
         </main>
       </div>

@@ -18,6 +18,7 @@ import type { Engine, SpeechStatus } from './speech/SarvamSpeechAdapter';
 import type { BillItem, BillRecord, LanguageMode } from './types/billing';
 import type { VoiceSessionState } from './state/voiceMachine';
 import { formatPaise } from './utils/money';
+import { KiranaLogo } from './KiranaLogo';
 
 const DEMO_CHIPS = [
   { label: '2kg akki 120', text: '2 kilo akki 120 rupees' },
@@ -143,36 +144,37 @@ export function VoiceBillingCounter(props: VoiceBillingCounterProps) {
           text-align: left;
           cursor: pointer;
           display: flex;
-          flex-direction: column;
+          align-items: center;
+          gap: 10px;
         }
         .kv-brand-title {
           margin: 0;
           font-family: "Space Grotesk", "Inter", sans-serif;
-          font-size: 20px;
-          line-height: 24px;
+          font-size: 19px;
+          line-height: 22px;
           letter-spacing: -0.3px;
           font-weight: 800;
           color: #111318;
         }
         .kv-brand-sub {
-          font-size: 13px;
-          line-height: 18px;
+          font-size: 12px;
+          line-height: 16px;
           color: #4B5563;
+          display: block;
         }
         .kv-pill-group {
           display: flex;
           align-items: center;
-          gap: 8px;
+          gap: 6px;
         }
         .kv-pill-btn {
-          padding: 6px 12px;
+          padding: 6px 11px;
           border-radius: 9999px;
           border: none;
           background-color: #F3F4F6;
           color: #111318;
           font-size: 12px;
           line-height: 16px;
-          letter-spacing: 0.2px;
           font-weight: 600;
           cursor: pointer;
           display: inline-flex;
@@ -183,8 +185,13 @@ export function VoiceBillingCounter(props: VoiceBillingCounterProps) {
         .kv-pill-btn:hover {
           background-color: #E5E7EB;
         }
-        .kv-pill-muted {
-          color: #4B5563;
+        .kv-pill-active {
+          background-color: #C1EC64;
+          color: #111318;
+          font-weight: 700;
+        }
+        .kv-pill-active:hover {
+          background-color: #b5e352;
         }
         .kv-main {
           flex: 1;
@@ -470,10 +477,13 @@ export function VoiceBillingCounter(props: VoiceBillingCounterProps) {
             className="kv-brand-btn"
             title="Back to Launch Screen"
           >
-            <h1 className="kv-brand-title">KIRANA VOICE</h1>
-            <span className="kv-brand-sub">
-              {lang === 'kn' ? 'ಕನ್ನಡ ಧ್ವನಿ ಬಿಲ್ಲಿಂಗ್' : 'Kannada Voice Billing'}
-            </span>
+            <KiranaLogo size={38} />
+            <div>
+              <h1 className="kv-brand-title">KIRANA VOICE</h1>
+              <span className="kv-brand-sub">
+                {lang === 'kn' ? 'ಕನ್ನಡ ಧ್ವನಿ ಬಿಲ್ಲಿಂಗ್' : 'Kannada Voice Billing'}
+              </span>
+            </div>
           </button>
 
           <div className="kv-pill-group">
@@ -484,7 +494,7 @@ export function VoiceBillingCounter(props: VoiceBillingCounterProps) {
             <button
               type="button"
               onClick={props.onSwitchToDashboard}
-              className="kv-pill-btn kv-pill-muted"
+              className="kv-pill-btn"
             >
               <span>{lang === 'kn' ? 'History' : 'History'}</span>
             </button>
