@@ -8,23 +8,14 @@ import {
   type FormEvent,
 } from 'react';
 import {
-  AlertTriangle,
   ArrowRight,
   BarChart3,
-  CheckCircle2,
-  FileText,
   Languages,
   Mic,
-  MicOff,
   Package,
-  Pause,
-  Play,
-  Plus,
   Receipt,
-  RotateCcw,
   Search,
   Store,
-  Trash2,
   Users,
 } from 'lucide-react';
 import {
@@ -41,10 +32,10 @@ import {
   type ParsedCorrection,
 } from './parser/kiranaParser';
 import { SarvamSpeechAdapter, type Engine, type SpeechStatus } from './speech/SarvamSpeechAdapter';
-import { DemoBar } from './DemoBar';
 import { INITIAL_VOICE_SESSION, voiceReducer } from './state/voiceMachine';
 import type { BillItem, BillRecord, ClarificationPrompt, LanguageMode } from './types/billing';
 import { calculateLineTotalPaise, formatPaise, rupeesToPaise } from './utils/money';
+import { VoiceBillingCounter } from './VoiceBillingCounter';
 
 type ActiveView = 'landing' | 'billing' | 'dashboard';
 
@@ -140,7 +131,6 @@ export function App() {
   const [selectedHistoryBill, setSelectedHistoryBill] = useState<BillRecord | null>(null);
   const [hydrated, setHydrated] = useState(false);
 
-  // Synchronous refs so rapid back-to-back voice utterances never read stale state
   const itemsRef = useRef<BillItem[]>(items);
   const setItems = useCallback((updater: BillItem[] | ((prev: BillItem[]) => BillItem[])) => {
     const next = typeof updater === 'function' ? updater(itemsRef.current) : updater;
@@ -433,7 +423,6 @@ export function App() {
     [adapter, askClarificationForDraft, setItems, setPendingItem, triggerBillReviewAnnouncement]
   );
 
-  // Opens billing screen in Mic-Off state so recording never starts unexpectedly on entry
   const enterBillingScreen = useCallback(() => {
     setActiveView('billing');
     setActiveReceipt(null);
@@ -472,9 +461,7 @@ export function App() {
             : message,
         });
       },
-      onEnd: () => {
-        // Accepted items remain intact in state and IndexedDB
-      },
+      onEnd: () => {},
     });
   }, [adapter, handleFinalTranscript, lang, setPendingItem]);
 
@@ -716,34 +703,72 @@ export function App() {
     );
   }
 
-  // ================= VIEWS 2 & 3: BILLING & DASHBOARD =================
-  const badgeVariantClass =
-    session.voiceState === 'LISTENING'
-      ? 'is-listening'
-      : session.voiceState === 'CLARIFICATION'
-        ? 'is-clarification'
-        : session.voiceState === 'ERROR'
-          ? 'is-error'
-          : '';
+  // ================= VIEW 2: PRESENTATIONAL RETAIL COUNTER =================
+  if (activeView === 'billing') {
+    return (
+      <VoiceBillingCounter
+        lang={lang}
+        onToggleLang={() => setLang((prev) => (prev === 'kn' ? 'en' : 'kn'))}
+        onBackToLanding={() => {
+          adapter.stop(true);
+          setActiveView('landing');
+        }}
+        onSwitchToDashboard={() => {
+          adapter.stop(true);
+          setActiveView('dashboard');
+        }}
+        session={session}
+        speechStatus={speechStatus}
+        engine={engine}
+        speechSupported={speechSupported}
+        providerName={adapter.providerName}
+        onStart={startVoiceBilling}
+        onPause={pauseVoiceBilling}
+        onResume={resumeVoiceBilling}
+        onStop={stopVoiceBilling}
+        onChip={runDemo}
+        onGenerateBill={() => triggerBillReviewAnnouncement(items, lang)}
+        items={items}
+        totalPaise={totalPaise}
+        formError={formError}
+        editingItemId={editingItemId}
+        editPriceRs={editPriceRs}
+        editQty={editQty}
+        onEditPriceChange={setEditPriceRs}
+        onEditQtyChange={setEditQty}
+        onStartEdit={startEditingItem}
+        onSaveEdit={saveEditedItem}
+        onCancelEdit={() => setEditingItemId(null)}
+        onRemoveItem={removeItem}
+        confirmingSave={confirmingSave}
+        isSaving={isSaving}
+        onConfirmSave={() => void handleConfirmAndSaveBill()}
+        onCancelConfirmSave={() => setConfirmingSave(false)}
+        activeReceipt={activeReceipt}
+        onStartFreshAfterReceipt={handleStartFreshAfterReceipt}
+        manualName={manualName}
+        manualPriceRs={manualPriceRs}
+        manualQty={manualQty}
+        onManualNameChange={setManualName}
+        onManualPriceChange={setManualPriceRs}
+        onManualQtyChange={setManualQty}
+        onManualSubmit={handleManualAddItem}
+      />
+    );
+  }
 
-  const isMicIdle = speechStatus === 'idle';
-  const isMicPaused = speechStatus === 'paused';
-
+  // ================= VIEW 3: DASHBOARD & SAVED BILLS =================
   return (
     <div className="app-viewport">
       <div className="app-shell">
         <div className="ledger-backdrop" aria-hidden="true" />
 
-        {/* Sticky App Shell */}
         <div className="sticky-shell">
           <header className="top-bar">
             <button
               type="button"
               className="brand-btn"
-              onClick={() => {
-                adapter.stop(true);
-                setActiveView('landing');
-              }}
+              onClick={() => setActiveView('landing')}
               title="Back to Launch Screen"
             >
               <h1 className="brand-title">KIRANA VOICE</h1>
@@ -768,7 +793,7 @@ export function App() {
           <nav className="nav-tabs" aria-label="Kirana Voice views">
             <button
               type="button"
-              className={`nav-tab ${activeView === 'billing' ? 'active' : ''}`}
+              className="nav-tab"
               onClick={() => setActiveView('billing')}
             >
               <Mic size={17} />
@@ -776,11 +801,8 @@ export function App() {
             </button>
             <button
               type="button"
-              className={`nav-tab ${activeView === 'dashboard' ? 'active' : ''}`}
-              onClick={() => {
-                adapter.stop(true);
-                setActiveView('dashboard');
-              }}
+              className="nav-tab active"
+              onClick={() => setActiveView('dashboard')}
             >
               <Receipt size={17} />
               <span>{lang === 'kn' ? 'ಇತಿಹಾಸ & ಡ್ಯಾಶ್‌ಬೋರ್ಡ್' : 'Dashboard & Bills'}</span>
@@ -788,484 +810,135 @@ export function App() {
           </nav>
         </div>
 
-        {activeView === 'billing' ? (
-          <main className="main-content">
-            {/* Connection & State Strip */}
-            <section className="status-strip" aria-live="polite">
-              <div className={`state-badge ${badgeVariantClass}`}>
-                <span className={`dot state-${session.voiceState.toLowerCase()}`} />
-                <span>{session.voiceState}</span>
-              </div>
+        <main className="main-content">
+          <section className="kpi-grid">
+            <div className="card kpi-card">
+              <span>{lang === 'kn' ? 'ಇಂದಿನ ಮಾರಾಟ' : "Today's Sales"}</span>
+              <strong>{formatPaise(todaySalesPaise)}</strong>
+            </div>
+            <div className="card kpi-card">
+              <span>{lang === 'kn' ? 'ಇಂದಿನ ಬಿಲ್‌ಗಳು' : "Today's Bills"}</span>
+              <strong>{todayBillsCount}</strong>
+            </div>
+          </section>
 
-              <div className="provider-meta">
-                <span>{adapter.providerName}</span>
-                {!speechSupported && (
-                  <span className="warn-text">
-                    {lang === 'kn'
-                      ? 'ಬ್ರೌಸರ್ ಧ್ವನಿ ಬೆಂಬಲವಿಲ್ಲ — ಕೈಯಿಂದ ಬಿಲ್ ಮಾಡಿ'
-                      : 'Browser speech unsupported — use manual billing'}
-                  </span>
-                )}
-              </div>
-            </section>
+          <section className="card">
+            <div className="section-head">
+              <h2>{lang === 'kn' ? 'ಉಳಿಸಿದ ಬಿಲ್‌ಗಳು' : 'Saved Billing History'}</h2>
+            </div>
 
-            <DemoBar
-              status={speechStatus}
-              engine={engine}
-              onChip={runDemo}
-              onStart={startVoiceBilling}
-              onPause={pauseVoiceBilling}
-              onResume={resumeVoiceBilling}
-              onStop={stopVoiceBilling}
-            />
+            <div className="search-box">
+              <Search size={17} />
+              <input
+                type="text"
+                placeholder={
+                  lang === 'kn'
+                    ? 'ಬಿಲ್ ಸಂಖ್ಯೆ ಅಥವಾ ವಸ್ತುವಿನ ಹೆಸರು ಹುಡುಕಿ...'
+                    : 'Search bill number or item name...'
+                }
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </div>
 
-            {/* Hero Voice Command Card */}
-            <section className="card voice-card">
-              <p className="status-headline">
-                {lang === 'kn' ? session.statusMessageKn : session.statusMessageEn}
+            {filteredBills.length === 0 ? (
+              <p className="muted-empty">
+                {lang === 'kn' ? 'ಯಾವುದೇ ಉಳಿಸಿದ ಬಿಲ್‌ಗಳಿಲ್ಲ.' : 'No saved bills match yet.'}
               </p>
-              <p className="status-secondary">
-                {lang === 'kn' ? session.statusMessageEn : session.statusMessageKn}
-              </p>
-
-              <div className="voice-buttons">
-                {isMicIdle ? (
-                  <button type="button" className="btn-primary" onClick={startVoiceBilling}>
-                    <Mic size={18} />
-                    <span>{lang === 'kn' ? 'ರೆಕಾರ್ಡಿಂಗ್ ಶುರು / Start Mic' : 'Start Recording'}</span>
-                  </button>
-                ) : isMicPaused ? (
-                  <>
-                    <button type="button" className="btn-primary" onClick={resumeVoiceBilling}>
-                      <Play size={18} />
-                      <span>{lang === 'kn' ? 'ಮುಂದುವರಿಸಿ / Resume' : 'Resume Mic'}</span>
-                    </button>
-                    <button type="button" className="btn-danger" onClick={stopVoiceBilling}>
-                      <MicOff size={18} />
-                      <span>{lang === 'kn' ? 'ನಿಲ್ಲಿಸಿ / Stop' : 'Stop'}</span>
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <button type="button" className="btn-secondary" onClick={pauseVoiceBilling}>
-                      <Pause size={18} />
-                      <span>{lang === 'kn' ? 'ವಿರಾಮ / Pause' : 'Pause'}</span>
-                    </button>
-                    <button type="button" className="btn-danger" onClick={stopVoiceBilling}>
-                      <MicOff size={18} />
-                      <span>{lang === 'kn' ? 'ನಿಲ್ಲಿಸಿ / Stop' : 'Stop'}</span>
-                    </button>
-                  </>
-                )}
-
-                {items.length > 0 && (
+            ) : (
+              <div className="history-list">
+                {filteredBills.map((bill) => (
                   <button
+                    key={bill.id}
                     type="button"
-                    className="btn-secondary"
-                    onClick={() => triggerBillReviewAnnouncement(items, lang)}
+                    className="history-row"
+                    onClick={() => setSelectedHistoryBill(bill)}
                   >
-                    <FileText size={17} />
-                    <span>{lang === 'kn' ? 'ಬಿಲ್ ಜನರೇಟ್ ಮಾಡು' : 'Bill Generate Maadu'}</span>
-                  </button>
-                )}
-              </div>
-
-              {session.voiceState === 'CLARIFICATION' && session.clarification && (
-                <div className="clarification-box" role="alert">
-                  <AlertTriangle size={18} />
-                  <div>
-                    <strong className="kn-text">{session.clarification.questionKn}</strong>
-                    <div>{session.clarification.questionEn}</div>
-                  </div>
-                </div>
-              )}
-
-              <div className="transcript-box">
-                <div className="transcript-row">
-                  <span className="label">
-                    {lang === 'kn' ? 'ನೇರ ಮಾತು (Live):' : 'Live Speech:'}
-                  </span>
-                  <span>{session.interimTranscript || '—'}</span>
-                </div>
-                <div className="transcript-row">
-                  <span className="label">
-                    {lang === 'kn' ? 'ಮೂಲ ಪಠ್ಯ (Raw):' : 'Last Raw:'}
-                  </span>
-                  <span>{session.lastRawTranscript || '—'}</span>
-                </div>
-              </div>
-
-              {session.errorDetail && (
-                <div className="error-banner" role="alert">
-                  <AlertTriangle size={17} />
-                  <span>{session.errorDetail}</span>
-                </div>
-              )}
-              {formError && (
-                <div className="error-banner" role="alert">
-                  <AlertTriangle size={17} />
-                  <span>{formError}</span>
-                </div>
-              )}
-            </section>
-
-            {/* Perforated Digital Receipt Preview */}
-            {activeReceipt && (
-              <div className="receipt-wrapper">
-                <div className="receipt-edge-top" aria-hidden="true" />
-                <section className="card receipt-card">
-                  <div className="receipt-header">
-                    <CheckCircle2 size={20} />
                     <div>
-                      <h2>
-                        {lang === 'kn' ? 'ಡಿಜಿಟಲ್ ರಶೀದಿ' : 'Digital Receipt'} •{' '}
-                        <span className="mono-num">{activeReceipt.billNumber}</span>
-                      </h2>
+                      <strong>{bill.billNumber}</strong>
+                      <div className="item-meta">
+                        {bill.items.map((i) => i.productName).join(', ')}
+                      </div>
+                    </div>
+                    <div className="history-right">
+                      <strong className="mono-num">{formatPaise(bill.totalPaise)}</strong>
                       <small>
-                        {new Date(activeReceipt.completedAt ?? activeReceipt.createdAt).toLocaleString()}
+                        {new Date(bill.completedAt ?? bill.createdAt).toLocaleTimeString()}
                       </small>
                     </div>
-                  </div>
-
-                  <ul className="receipt-list">
-                    {activeReceipt.items.map((it) => (
-                      <li key={it.id} className="receipt-line">
-                        <span>
-                          {it.productName} × <span className="mono-num">{it.quantity}</span> (
-                          <span className="mono-num">{formatPaise(it.unitPricePaise)}</span>)
-                        </span>
-                        <strong className="mono-num">{formatPaise(it.lineTotalPaise)}</strong>
-                      </li>
-                    ))}
-                  </ul>
-
-                  <div className="total-row">
-                    <span>{lang === 'kn' ? 'ಒಟ್ಟು ಮೊತ್ತ' : 'Grand Total'}</span>
-                    <strong>{formatPaise(activeReceipt.totalPaise)}</strong>
-                  </div>
-
-                  <button
-                    type="button"
-                    className="btn-primary full-width"
-                    onClick={handleStartFreshAfterReceipt}
-                  >
-                    <RotateCcw size={17} />
-                    <span>{lang === 'kn' ? 'ಮುಂದಿನ ಹೊಸ ಬಿಲ್' : 'Start Next Bill'}</span>
                   </button>
-                </section>
-                <div className="receipt-edge-bottom" aria-hidden="true" />
+                ))}
               </div>
             )}
 
-            {/* Current Bill Items Ledger */}
-            <section className="card">
-              <div className="section-head">
-                <h2>
-                  {lang === 'kn' ? 'ಪ್ರಸ್ತುತ ಬಿಲ್ ಪಟ್ಟಿ' : 'Current Bill Items'} (
-                  <span className="mono-num">{items.length}</span>)
-                </h2>
-                <strong className="grand-total">{formatPaise(totalPaise)}</strong>
-              </div>
-
-              {items.length === 0 ? (
-                <p className="muted-empty">
-                  {lang === 'kn'
-                    ? 'ಇನ್ನೂ ಯಾವುದೇ ವಸ್ತು ಸೇರಿಸಿಲ್ಲ. ಧ್ವನಿ ಮೂಲಕ ಅಥವಾ ಕೆಳಗಿನ ಫಾರ್ಮ್ ಬಳಸಿ ಸೇರಿಸಿ.'
-                    : 'No items yet. Speak items continuously or add manually below.'}
-                </p>
-              ) : (
-                <div className="item-list">
-                  {items.map((item) => {
-                    const isEditing = editingItemId === item.id;
-                    return (
-                      <div key={item.id} className="bill-item-row">
-                        {isEditing ? (
-                          <div className="edit-grid">
-                            <input
-                              type="text"
-                              value={item.productName}
-                              disabled
-                              aria-label="Product name"
-                            />
-                            <input
-                              type="number"
-                              step="0.01"
-                              min="0"
-                              value={editPriceRs}
-                              onChange={(e) => setEditPriceRs(e.target.value)}
-                              placeholder="Price ₹"
-                              aria-label="Unit price in rupees"
-                            />
-                            <input
-                              type="number"
-                              min="1"
-                              step="1"
-                              value={editQty}
-                              onChange={(e) => setEditQty(e.target.value)}
-                              placeholder="Qty"
-                              aria-label="Quantity"
-                            />
-                            <div className="row-actions">
-                              <button
-                                type="button"
-                                className="btn-small-primary"
-                                onClick={() => saveEditedItem(item.id)}
-                              >
-                                {lang === 'kn' ? 'ಉಳಿಸಿ' : 'Save'}
-                              </button>
-                              <button
-                                type="button"
-                                className="btn-small-ghost"
-                                onClick={() => setEditingItemId(null)}
-                              >
-                                {lang === 'kn' ? 'ರದ್ದು' : 'Cancel'}
-                              </button>
-                            </div>
-                          </div>
-                        ) : (
-                          <>
-                            <div className="item-main">
-                              <div className="item-title">{item.productName}</div>
-                              <div className="item-meta">
-                                {formatPaise(item.unitPricePaise)} × {item.quantity}
-                              </div>
-                              <div className="item-raw">“{item.rawTranscript}”</div>
-                            </div>
-                            <div className="item-right">
-                              <strong className="line-total">
-                                {formatPaise(item.lineTotalPaise)}
-                              </strong>
-                              <div className="row-actions">
-                                <button
-                                  type="button"
-                                  className="btn-small-ghost"
-                                  onClick={() => startEditingItem(item)}
-                                >
-                                  {lang === 'kn' ? 'ತಿದ್ದು' : 'Edit'}
-                                </button>
-                                <button
-                                  type="button"
-                                  className="btn-icon-danger"
-                                  onClick={() => removeItem(item.id)}
-                                  aria-label={`Remove ${item.productName}`}
-                                >
-                                  <Trash2 size={15} />
-                                </button>
-                              </div>
-                            </div>
-                          </>
-                        )}
-                      </div>
-                    );
-                  })}
+            {selectedHistoryBill && (
+              <div className="detail-drawer">
+                <div className="section-head">
+                  <h3>
+                    <span className="mono-num">{selectedHistoryBill.billNumber}</span> Details
+                  </h3>
+                  <button
+                    type="button"
+                    className="btn-small-ghost"
+                    onClick={() => setSelectedHistoryBill(null)}
+                  >
+                    {lang === 'kn' ? 'ಮುಚ್ಚಿ' : 'Close'}
+                  </button>
                 </div>
-              )}
-
-              {items.length > 0 && confirmingSave && (
-                <div className="confirm-box">
-                  <p>
-                    {lang === 'kn'
-                      ? `ಒಟ್ಟು ಮೊತ್ತ ${formatPaise(totalPaise)} — ಬಿಲ್ ಉಳಿಸಲು ಖಚಿತಪಡಿಸಿ.`
-                      : `Final amount ${formatPaise(totalPaise)} — confirm to save bill.`}
-                  </p>
-                  <div className="voice-buttons">
-                    <button
-                      type="button"
-                      className="btn-emerald"
-                      disabled={isSaving}
-                      onClick={() => void handleConfirmAndSaveBill()}
-                    >
-                      <CheckCircle2 size={18} />
+                <ul className="receipt-list">
+                  {selectedHistoryBill.items.map((it) => (
+                    <li key={it.id} className="receipt-line">
                       <span>
-                        {isSaving
-                          ? lang === 'kn'
-                            ? 'ಉಳಿಸಲಾಗುತ್ತಿದೆ...'
-                            : 'Saving...'
-                          : lang === 'kn'
-                            ? 'ಖಚಿತಪಡಿಸಿ & ಉಳಿಸಿ'
-                            : 'Confirm & Save Bill'}
+                        {it.productName} × <span className="mono-num">{it.quantity}</span>
                       </span>
-                    </button>
-                    <button
-                      type="button"
-                      className="btn-secondary"
-                      disabled={isSaving}
-                      onClick={() => setConfirmingSave(false)}
-                    >
-                      {lang === 'kn' ? 'ಮತ್ತೆ ಪರಿಶೀಲಿಸಿ' : 'Keep Editing'}
-                    </button>
-                  </div>
-                </div>
-              )}
-            </section>
-
-            {/* Manual Fallback Entry Card */}
-            <section className="card">
-              <h2>{lang === 'kn' ? 'ಕೈಯಿಂದ ವಸ್ತು ಸೇರಿಸಿ (Manual Entry)' : 'Manual Item Entry'}</h2>
-              <form className="manual-form" onSubmit={handleManualAddItem}>
-                <input
-                  type="text"
-                  placeholder={lang === 'kn' ? 'ವಸ್ತು (ಉದಾ: Maggi)' : 'Product (e.g., Maggi)'}
-                  value={manualName}
-                  onChange={(e) => setManualName(e.target.value)}
-                />
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  placeholder={lang === 'kn' ? 'ಬೆಲೆ ₹' : 'Price ₹'}
-                  value={manualPriceRs}
-                  onChange={(e) => setManualPriceRs(e.target.value)}
-                />
-                <input
-                  type="number"
-                  min="1"
-                  step="1"
-                  placeholder={lang === 'kn' ? 'ಸಂಖ್ಯೆ' : 'Qty'}
-                  value={manualQty}
-                  onChange={(e) => setManualQty(e.target.value)}
-                />
-                <button type="submit" className="btn-secondary">
-                  <Plus size={16} />
-                  <span>{lang === 'kn' ? 'ಸೇರಿಸಿ' : 'Add'}</span>
-                </button>
-              </form>
-            </section>
-          </main>
-        ) : (
-          <main className="main-content">
-            {/* Two Side-by-Side KPI Cards */}
-            <section className="kpi-grid">
-              <div className="card kpi-card">
-                <span>{lang === 'kn' ? 'ಇಂದಿನ ಮಾರಾಟ' : "Today's Sales"}</span>
-                <strong>{formatPaise(todaySalesPaise)}</strong>
-              </div>
-              <div className="card kpi-card">
-                <span>{lang === 'kn' ? 'ಇಂದಿನ ಬಿಲ್‌ಗಳು' : "Today's Bills"}</span>
-                <strong>{todayBillsCount}</strong>
-              </div>
-            </section>
-
-            {/* Saved Billing History */}
-            <section className="card">
-              <div className="section-head">
-                <h2>{lang === 'kn' ? 'ಉಳಿಸಿದ ಬಿಲ್‌ಗಳು' : 'Saved Billing History'}</h2>
-              </div>
-
-              <div className="search-box">
-                <Search size={17} />
-                <input
-                  type="text"
-                  placeholder={
-                    lang === 'kn'
-                      ? 'ಬಿಲ್ ಸಂಖ್ಯೆ ಅಥವಾ ವಸ್ತುವಿನ ಹೆಸರು ಹುಡುಕಿ...'
-                      : 'Search bill number or item name...'
-                  }
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                />
-              </div>
-
-              {filteredBills.length === 0 ? (
-                <p className="muted-empty">
-                  {lang === 'kn' ? 'ಯಾವುದೇ ಉಳಿಸಿದ ಬಿಲ್‌ಗಳಿಲ್ಲ.' : 'No saved bills match yet.'}
-                </p>
-              ) : (
-                <div className="history-list">
-                  {filteredBills.map((bill) => (
-                    <button
-                      key={bill.id}
-                      type="button"
-                      className="history-row"
-                      onClick={() => setSelectedHistoryBill(bill)}
-                    >
-                      <div>
-                        <strong>{bill.billNumber}</strong>
-                        <div className="item-meta">
-                          {bill.items.map((i) => i.productName).join(', ')}
-                        </div>
-                      </div>
-                      <div className="history-right">
-                        <strong className="mono-num">{formatPaise(bill.totalPaise)}</strong>
-                        <small>
-                          {new Date(bill.completedAt ?? bill.createdAt).toLocaleTimeString()}
-                        </small>
-                      </div>
-                    </button>
+                      <strong className="mono-num">{formatPaise(it.lineTotalPaise)}</strong>
+                    </li>
                   ))}
-                </div>
-              )}
-
-              {selectedHistoryBill && (
-                <div className="detail-drawer">
-                  <div className="section-head">
-                    <h3>
-                      <span className="mono-num">{selectedHistoryBill.billNumber}</span> Details
-                    </h3>
-                    <button
-                      type="button"
-                      className="btn-small-ghost"
-                      onClick={() => setSelectedHistoryBill(null)}
-                    >
-                      {lang === 'kn' ? 'ಮುಚ್ಚಿ' : 'Close'}
-                    </button>
-                  </div>
-                  <ul className="receipt-list">
-                    {selectedHistoryBill.items.map((it) => (
-                      <li key={it.id} className="receipt-line">
-                        <span>
-                          {it.productName} × <span className="mono-num">{it.quantity}</span>
-                        </span>
-                        <strong className="mono-num">{formatPaise(it.lineTotalPaise)}</strong>
-                      </li>
-                    ))}
-                  </ul>
-                  <div className="total-row">
-                    <span>{lang === 'kn' ? 'ಒಟ್ಟು' : 'Total'}</span>
-                    <strong>{formatPaise(selectedHistoryBill.totalPaise)}</strong>
-                  </div>
-                </div>
-              )}
-            </section>
-
-            {/* Preview Only Future Modules */}
-            <section className="card">
-              <h2>
-                {lang === 'kn'
-                  ? 'ಮುಂಬರುವ ಮಾಡ್ಯೂಲ್‌ಗಳು (Preview Only)'
-                  : 'Upcoming Modules (Preview Only)'}
-              </h2>
-              <div className="preview-grid">
-                <div className="preview-card" aria-disabled="true">
-                  <span className="preview-tag">PREVIEW — NOT ACTIVE</span>
-                  <div className="preview-title">
-                    <Package size={17} />
-                    <strong>Inventory Mode</strong>
-                  </div>
-                  <p>Voice-based stock intake and automatic deductions alongside billing.</p>
-                </div>
-
-                <div className="preview-card" aria-disabled="true">
-                  <span className="preview-tag">PREVIEW — NOT ACTIVE</span>
-                  <div className="preview-title">
-                    <BarChart3 size={17} />
-                    <strong>Business Analytics</strong>
-                  </div>
-                  <p>Sales trends, peak hours, and restocking suggestions from saved bills.</p>
-                </div>
-
-                <div className="preview-card" aria-disabled="true">
-                  <span className="preview-tag">PREVIEW — NOT ACTIVE</span>
-                  <div className="preview-title">
-                    <Users size={17} />
-                    <strong>Customer Insights</strong>
-                  </div>
-                  <p>Kannada customer surveys and repeat-customer feedback collection.</p>
+                </ul>
+                <div className="total-row">
+                  <span>{lang === 'kn' ? 'ಒಟ್ಟು' : 'Total'}</span>
+                  <strong>{formatPaise(selectedHistoryBill.totalPaise)}</strong>
                 </div>
               </div>
-            </section>
-          </main>
-        )}
+            )}
+          </section>
+
+          <section className="card">
+            <h2>
+              {lang === 'kn'
+                ? 'ಮುಂಬರುವ ಮಾಡ್ಯೂಲ್‌ಗಳು (Preview Only)'
+                : 'Upcoming Modules (Preview Only)'}
+            </h2>
+            <div className="preview-grid">
+              <div className="preview-card" aria-disabled="true">
+                <span className="preview-tag">PREVIEW — NOT ACTIVE</span>
+                <div className="preview-title">
+                  <Package size={17} />
+                  <strong>Inventory Mode</strong>
+                </div>
+                <p>Voice-based stock intake and automatic deductions alongside billing.</p>
+              </div>
+
+              <div className="preview-card" aria-disabled="true">
+                <span className="preview-tag">PREVIEW — NOT ACTIVE</span>
+                <div className="preview-title">
+                  <BarChart3 size={17} />
+                  <strong>Business Analytics</strong>
+                </div>
+                <p>Sales trends, peak hours, and restocking suggestions from saved bills.</p>
+              </div>
+
+              <div className="preview-card" aria-disabled="true">
+                <span className="preview-tag">PREVIEW — NOT ACTIVE</span>
+                <div className="preview-title">
+                  <Users size={17} />
+                  <strong>Customer Insights</strong>
+                </div>
+                <p>Kannada customer surveys and repeat-customer feedback collection.</p>
+              </div>
+            </div>
+          </section>
+        </main>
       </div>
     </div>
   );
