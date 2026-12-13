@@ -38,11 +38,8 @@ import {
   parseUtteranceBatch,
   type ParsedCorrection,
 } from './parser/kiranaParser';
-import {
-  BrowserSpeechAdapter,
-  OptionalCloudSpeechAdapter,
-  type SpeechAdapter,
-} from './speech/SpeechAdapter';
+import { SarvamSpeechAdapter, type Engine, type SpeechStatus } from './speech/SarvamSpeechAdapter';
+import { DemoBar } from './DemoBar';
 import { INITIAL_VOICE_SESSION, voiceReducer } from './state/voiceMachine';
 import type { BillItem, BillRecord, ClarificationPrompt, LanguageMode } from './types/billing';
 import { calculateLineTotalPaise, formatPaise, rupeesToPaise } from './utils/money';
@@ -126,10 +123,15 @@ export function App() {
   const [editPriceRs, setEditPriceRs] = useState('');
   const [editQty, setEditQty] = useState('1');
 
-  const [useCloudAdapter, setUseCloudAdapter] = useState(false);
-  const browserAdapter = useMemo(() => new BrowserSpeechAdapter(), []);
-  const cloudAdapter = useMemo(() => new OptionalCloudSpeechAdapter(), []);
-  const adapter: SpeechAdapter = useCloudAdapter ? cloudAdapter : browserAdapter;
+  const adapter = useMemo(() => new SarvamSpeechAdapter(), []);
+  const [speechStatus, setSpeechStatus] = useState<SpeechStatus>('idle');
+  const [engine, setEngine] = useState<Engine | null>(null);
+  useEffect(() => {
+    adapter.onStatus = (status, used) => {
+      setSpeechStatus(status);
+      if (used) setEngine(used);
+    };
+  }, [adapter]);
 
   const [savedBills, setSavedBills] = useState<BillRecord[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -299,11 +301,8 @@ export function App() {
 
       for (const parsed of batch) {
         if (parsed.kind === 'UNCLEAR') {
-          setFormError(
-            langRef.current === 'kn'
-              ? `ಸ್ಪಷ್ಟವಾಗಿ ಕೇಳಿಸಲಿಲ್ಲ ("${parsed.rawTranscript}"). ಮತ್ತೆ ಹೇಳಿ ಅಥವಾ ಕೈಯಿಂದ ಸೇರಿಸಿ.`
-              : `Could not clearly parse "${parsed.rawTranscript}". Please repeat or enter manually.`
-          );
+          setFormError('Tap to edit or repeat: "' + parsed.rawTranscript + '"');
+          setManualName(parsed.rawTranscript);
           continue;
         }
 
@@ -475,13 +474,23 @@ export function App() {
   }, [adapter, handleFinalTranscript, lang, setPendingItem]);
 
   const stopVoiceBilling = useCallback(() => {
-    adapter.stop();
-    if (itemsRef.current.length > 0) {
-      dispatch({ type: 'MOVE_TO_REVIEW' });
-    } else {
-      dispatch({ type: 'CLEAR_ERROR_TO_READY' });
-    }
+    adapter.finish(() => {
+      if (pendingItemRef.current) return;
+      dispatch({ type: itemsRef.current.length > 0 ? 'MOVE_TO_REVIEW' : 'CLEAR_ERROR_TO_READY' });
+    });
   }, [adapter]);
+
+  const runDemo = (text: string) => {
+    adapter.stop();
+    setEngine(null);
+    setPendingItem(null);
+    clarificationRef.current = null;
+    setConfirmingSave(false);
+    setActiveReceipt(null);
+    dispatch({ type: 'START_SESSION' });
+    handleFinalTranscript(text);
+    if (!pendingItemRef.current && itemsRef.current.length > 0) dispatch({ type: 'MOVE_TO_REVIEW' });
+  };
 
   useEffect(() => {
     return () => {
@@ -615,7 +624,6 @@ export function App() {
   };
 
   const speechSupported = adapter.isSupported();
-  const keyConfigured = adapter.hasApiKeyConfigured();
 
   // ================= VIEW 1: LANDING SCREEN =================
   if (activeView === 'landing') {
@@ -774,22 +782,10 @@ export function App() {
                       : 'Browser speech unsupported — use manual billing'}
                   </span>
                 )}
-                {useCloudAdapter && !keyConfigured && (
-                  <span className="warn-text">
-                    API key not set (VITE_VOICE_API_KEY) — use Browser Speech
-                  </span>
-                )}
-              </div>
-
-              <label className="adapter-toggle">
-                <input
-                  type="checkbox"
-                  checked={useCloudAdapter}
-                  onChange={(e) => setUseCloudAdapter(e.target.checked)}
-                />
-                <span>{lang === 'kn' ? 'ಕ್ಲೌಡ್ (ಐಚ್ಛಿಕ)' : 'Cloud (Optional)'}</span>
-              </label>
+                </div>
             </section>
+
+            <DemoBar status={speechStatus} engine={engine} onChip={runDemo} />
 
             {/* Hero Voice Command Card */}
             <section className="card voice-card">

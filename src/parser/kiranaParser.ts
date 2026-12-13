@@ -109,10 +109,10 @@ const KNOWN_PRODUCTS: Array<{ label: string; key: string; aliases: string[] }> =
   { label: 'Maggi', key: 'maggi', aliases: ['maggi', 'maggie', 'ಮ್ಯಾಗಿ', 'ಮಾಗಿ', 'ಮ್ಯಾ ಗಿ'] },
   { label: 'Parle-G', key: 'parle-g', aliases: ['parle-g', 'parle g', 'parle', 'ಪಾರ್ಲೆ', 'ಪಾರ್ಲೆ ಜಿ', 'ಪಾರ್ಲೆ-ಜಿ'] },
   { label: 'Surf Excel', key: 'surf excel', aliases: ['surf excel', 'surf', 'ಸರ್ಫ್ ಎಕ್ಸೆಲ್', 'ಸರ್ಫ್'] },
-  { label: 'Nandini Milk', key: 'nandini milk', aliases: ['nandini milk', 'nandini', 'milk', 'ಹಾಲು', 'ನಂದಿನಿ', 'ನಂದಿನಿ ಹಾಲು'] },
+  { label: 'Nandini Milk', key: 'nandini milk', aliases: ['nandini milk', 'haalu', 'halu', 'nandini', 'milk', 'ಹಾಲು', 'ನಂದಿನಿ', 'ನಂದಿನಿ ಹಾಲು'] },
   { label: 'Sugar', key: 'sugar', aliases: ['sugar', 'sakkare', 'ಸಕ್ಕರೆ', 'cheeni'] },
   { label: 'Rice', key: 'rice', aliases: ['rice', 'akki', 'ಅಕ್ಕಿ', 'chawal'] },
-  { label: 'Toor Dal', key: 'toor dal', aliases: ['toor dal', 'togari bele', 'ತೊಗರಿ ಬೇಳೆ', 'ಬೇಳೆ', 'dal'] },
+  { label: 'Toor Dal', key: 'toor dal', aliases: ['toor dal', 'togari bele', 'bele', 'ತೊಗರಿ ಬೇಳೆ', 'ಬೇಳೆ', 'dal'] },
   { label: 'Tea Powder', key: 'tea powder', aliases: ['tea powder', 'tea', 'chaa', 'ಚಹಾ', 'ಟೀ', 'ಟೀ ಪುಡಿ'] },
   { label: 'Good Day', key: 'good day', aliases: ['good day', 'ಗುಡ್ ಡೇ', 'ಗುಡ್ಡೇ'] },
   { label: 'Oil', key: 'oil', aliases: ['oil', 'enne', 'ಎಣ್ಣೆ', 'ಅಡುಗೆ ಎಣ್ಣೆ', 'tel'] },
@@ -131,6 +131,14 @@ const KNOWN_PRODUCTS: Array<{ label: string; key: string; aliases: string[] }> =
   { label: 'Tomato', key: 'tomato', aliases: ['tomato', 'ಟೊಮೆಟೊ', 'ಟೊಮ್ಯಾಟೊ'] },
 ];
 
+const FRACTION = /\b(?:half|ardha|aadha|kaalu|quarter)\b|ಅರ್ಧ|ಕಾಲು/i;
+
+function findAlias(lower: string, alias: string): number {
+  const a = alias.toLowerCase();
+  if (!/^[a-z]/.test(a)) return lower.indexOf(a);
+  return lower.search(new RegExp('(?<![a-z])' + a + 's?(?![a-z])'));
+}
+
 const CURRENCY_TOKENS = new Set([
   'rupee', 'rupees', 'rupaayi', 'rupayi', 'rs', 'inr', 'price', 'rate', 'cost', 'each', 'per',
   'ರೂಪಾಯಿ', 'ರೂಪಾಯಿಗೆ', 'ರುಪಾಯಿ', 'ಬೆಲೆ', 'ದರ', 'ka', 'ke',
@@ -140,12 +148,12 @@ const QUANTITY_UNIT_TOKENS = new Set([
   'packet', 'packets', 'pack', 'packs', 'pkt', 'pkts',
   'piece', 'pieces', 'pc', 'pcs', 'nos', 'no', 'number', 'numbers',
   'bottle', 'bottles', 'box', 'boxes', 'bag', 'bags', 'bar', 'bars',
-  'item', 'items', 'quantity', 'qty', 'count',
+  'kilo', 'kg', 'litre', 'liter', 'ಕೆಜಿ', 'ಲೀಟರ್', 'item', 'items', 'quantity', 'qty', 'count',
   'ಪ್ಯಾಕೆಟ್', 'ಪ್ಯಾಕೆಟ್ಸ್', 'ಪ್ಯಾಕ್', 'ಕಟ್ಟು', 'ಪೀಸ್', 'ನಂ', 'ಬಾಟಲ್',
 ]);
 
 const FILLER_TOKENS = new Set([
-  'add', 'give', 'put', 'include', 'want', 'need', 'please', 'pls', 'for', 'of', 'at', 'is', 'the', 'a', 'an',
+  'half', 'ardha', 'aadha', 'kaalu', 'quarter', 'add', 'give', 'put', 'include', 'want', 'need', 'please', 'pls', 'for', 'of', 'at', 'is', 'the', 'a', 'an',
   'beku', 'haku', 'haaku', 'kodi', 'kodri', 'idhe', 'ide', 'ru', 'anne', 'annu',
   'ಬೇಕು', 'ಹಾಕು', 'ಹಾಕಿ', 'ಕೊಡಿ', 'ಕೊಡ್ರಿ', 'ಇದೆ', 'ಅನ್ನು', 'ಮತ್ತೆ',
   'chahiye', 'dena', 'do', 'ek', 'aur', 'mein',
@@ -164,7 +172,7 @@ function tokenize(text: string): string[] {
     .replace(/₹/g, ' rs ')
     .replace(/(\d+(?:\.\d+)?)\s*(rs|rupees?|rupaayi|pkts?|packets?|pcs?|pieces?|ರೂಪಾಯಿ|ಪ್ಯಾಕೆಟ್)/gi, '$1 $2')
     .replace(/(rs|rupees?|rupaayi|ರೂಪಾಯಿ)\s*(\d+(?:\.\d+)?)/gi, '$1 $2')
-    .replace(/[.,!?;:()[\]"']/g, ' ')
+    .replace(/\.(?!\d)|[,!?;:()[\]"']/g, ' ')
     .split(/\s+/)
     .filter(Boolean);
 }
@@ -175,7 +183,7 @@ function parseNumericToken(tok: string): number | null {
     const val = Number(clean);
     return Number.isFinite(val) ? val : null;
   }
-  if (clean in NUMBER_WORDS) {
+  if (Object.prototype.hasOwnProperty.call(NUMBER_WORDS, clean)) {
     return NUMBER_WORDS[clean];
   }
   return null;
@@ -227,7 +235,7 @@ function matchKnownProduct(text: string): { label: string; key: string } | null 
   const lower = text.toLowerCase();
   for (const prod of KNOWN_PRODUCTS) {
     for (const alias of prod.aliases) {
-      if (lower.includes(alias.toLowerCase())) {
+      if (findAlias(lower, alias) !== -1) {
         return { label: prod.label, key: prod.key };
       }
     }
@@ -336,8 +344,8 @@ function resolvePriceAndQuantity(occurrences: NumberOccurrence[]): {
 }
 
 function splitUtteranceSegments(rawTranscript: string): string[] {
-  const byDelimiters = rawTranscript
-    .split(/[,.\n;!]+|\b(?:and|then|matte|ಮತ್ತೆ|ಹಾಗೂ|aur)\b/gi)
+  const byDelimiters = rawTranscript.replace(/,\s*(?=₹?\d+(?:\.\d+)?\s*(?:rupees?|rs\b))/gi, ' ')
+    .split(/(?:[,\n;!?]|\.(?!\d))+|\b(?:and|then|matte|ಮತ್ತೆ|ಹಾಗೂ|aur)\b/gi)
     .map((s) => s.trim())
     .filter(Boolean);
 
@@ -350,7 +358,7 @@ function splitUtteranceSegments(rawTranscript: string): string[] {
     for (const prod of KNOWN_PRODUCTS) {
       let earliest = -1;
       for (const alias of prod.aliases) {
-        const idx = lower.indexOf(alias.toLowerCase());
+        const idx = findAlias(lower, alias);
         if (idx !== -1 && (earliest === -1 || idx < earliest)) {
           earliest = idx;
         }
@@ -508,8 +516,24 @@ function parseSingleSegment(
     return { kind: 'SET_QUANTITY', targetKey, value: Math.round(num), rawTranscript };
   }
 
-  if (!productMatch) {
+  if (!productMatch || (!matchKnownProduct(trimmed) && num === null)) {
     return { kind: 'UNCLEAR', rawTranscript };
+  }
+
+  const frac = trimmed.match(FRACTION);
+  if (frac) {
+    const rest = tokenize(trimmed.replace(FRACTION, ' '));
+    const r = resolvePriceAndQuantity(extractNumberOccurrences(rest));
+    const size = /half|ardha|aadha|ಅರ್ಧ/i.test(frac[0]) ? '½' : '¼';
+    const unit = /litre|liter|ಲೀಟರ್/i.test(trimmed) ? ' L' : /kilo|\bkg\b|ಕೆಜಿ/i.test(trimmed) ? ' kg' : '';
+    return {
+      kind: 'ADD_ITEM',
+      productName: productMatch.label + ' (' + size + unit + ')',
+      normalizedKey: productMatch.key,
+      unitPricePaise: r.pricePaise,
+      quantity: r.quantity ?? 1,
+      rawTranscript,
+    };
   }
 
   const tokens = tokenize(trimmed);
