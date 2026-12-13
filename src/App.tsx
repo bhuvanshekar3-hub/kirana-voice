@@ -17,6 +17,8 @@ import {
   Mic,
   MicOff,
   Package,
+  Pause,
+  Play,
   Plus,
   Receipt,
   RotateCcw,
@@ -431,6 +433,17 @@ export function App() {
     [adapter, askClarificationForDraft, setItems, setPendingItem, triggerBillReviewAnnouncement]
   );
 
+  // Opens billing screen in Mic-Off state so recording never starts unexpectedly on entry
+  const enterBillingScreen = useCallback(() => {
+    setActiveView('billing');
+    setActiveReceipt(null);
+    setConfirmingSave(false);
+    setFormError(null);
+    setPendingItem(null);
+    clarificationRef.current = null;
+    dispatch({ type: 'CLEAR_ERROR_TO_READY' });
+  }, [setPendingItem]);
+
   const startVoiceBilling = useCallback(() => {
     setActiveView('billing');
     setActiveReceipt(null);
@@ -439,14 +452,8 @@ export function App() {
     setPendingItem(null);
     clarificationRef.current = null;
 
-    const greeting =
-      lang === 'kn'
-        ? 'ನಮಸ್ಕಾರ! ಹೊಸ ಬಿಲ್ ಶುರುವಾಗಿದೆ. ವಸ್ತುಗಳು ಹೇಳಿ.'
-        : 'Namaskara! New bill started. Speak your items.';
-
     dispatch({ type: 'START_SESSION' });
 
-    // Start continuous listener first, then speak greeting (adapter mutes mic during TTS)
     adapter.startContinuous(lang, {
       onStart: () => {
         dispatch({ type: 'BEGIN_LISTENING' });
@@ -469,9 +476,17 @@ export function App() {
         // Accepted items remain intact in state and IndexedDB
       },
     });
-
-    adapter.speak(greeting, lang);
   }, [adapter, handleFinalTranscript, lang, setPendingItem]);
+
+  const pauseVoiceBilling = useCallback(() => {
+    adapter.pause();
+    dispatch({ type: itemsRef.current.length > 0 ? 'MOVE_TO_REVIEW' : 'CLEAR_ERROR_TO_READY' });
+  }, [adapter]);
+
+  const resumeVoiceBilling = useCallback(() => {
+    adapter.resume();
+    dispatch({ type: 'BEGIN_LISTENING' });
+  }, [adapter]);
 
   const stopVoiceBilling = useCallback(() => {
     adapter.finish(() => {
@@ -481,7 +496,7 @@ export function App() {
   }, [adapter]);
 
   const runDemo = (text: string) => {
-    adapter.stop();
+    adapter.stop(true);
     setEngine(null);
     setPendingItem(null);
     clarificationRef.current = null;
@@ -494,7 +509,7 @@ export function App() {
 
   useEffect(() => {
     return () => {
-      adapter.stop();
+      adapter.stop(true);
     };
   }, [adapter]);
 
@@ -653,7 +668,7 @@ export function App() {
             <button
               type="button"
               className="logo-orbit-btn"
-              onClick={startVoiceBilling}
+              onClick={enterBillingScreen}
               aria-label="Enter Kirana Voice Billing"
             >
               <span className="orbit-ring-outer" aria-hidden="true" />
@@ -677,9 +692,9 @@ export function App() {
           </section>
 
           <footer className="landing-footer">
-            <button type="button" className="btn-primary full-width" onClick={startVoiceBilling}>
+            <button type="button" className="btn-primary full-width" onClick={enterBillingScreen}>
               <Mic size={18} />
-              <span>{lang === 'kn' ? 'ಹೊಸ ಬಿಲ್ ಶುರುಮಾಡಿ / Start Billing' : 'Start Voice Billing'}</span>
+              <span>{lang === 'kn' ? 'ಬಿಲ್ಲಿಂಗ್ ತೆರೆಯಿರಿ / Open Billing' : 'Open Voice Billing'}</span>
               <ArrowRight size={17} />
             </button>
 
@@ -711,6 +726,9 @@ export function App() {
           ? 'is-error'
           : '';
 
+  const isMicIdle = speechStatus === 'idle';
+  const isMicPaused = speechStatus === 'paused';
+
   return (
     <div className="app-viewport">
       <div className="app-shell">
@@ -722,7 +740,10 @@ export function App() {
             <button
               type="button"
               className="brand-btn"
-              onClick={() => setActiveView('landing')}
+              onClick={() => {
+                adapter.stop(true);
+                setActiveView('landing');
+              }}
               title="Back to Launch Screen"
             >
               <h1 className="brand-title">KIRANA VOICE</h1>
@@ -756,7 +777,10 @@ export function App() {
             <button
               type="button"
               className={`nav-tab ${activeView === 'dashboard' ? 'active' : ''}`}
-              onClick={() => setActiveView('dashboard')}
+              onClick={() => {
+                adapter.stop(true);
+                setActiveView('dashboard');
+              }}
             >
               <Receipt size={17} />
               <span>{lang === 'kn' ? 'ಇತಿಹಾಸ & ಡ್ಯಾಶ್‌ಬೋರ್ಡ್' : 'Dashboard & Bills'}</span>
@@ -782,10 +806,18 @@ export function App() {
                       : 'Browser speech unsupported — use manual billing'}
                   </span>
                 )}
-                </div>
+              </div>
             </section>
 
-            <DemoBar status={speechStatus} engine={engine} onChip={runDemo} />
+            <DemoBar
+              status={speechStatus}
+              engine={engine}
+              onChip={runDemo}
+              onStart={startVoiceBilling}
+              onPause={pauseVoiceBilling}
+              onResume={resumeVoiceBilling}
+              onStop={stopVoiceBilling}
+            />
 
             {/* Hero Voice Command Card */}
             <section className="card voice-card">
@@ -797,16 +829,33 @@ export function App() {
               </p>
 
               <div className="voice-buttons">
-                {session.voiceState === 'LISTENING' || session.voiceState === 'CLARIFICATION' ? (
-                  <button type="button" className="btn-danger" onClick={stopVoiceBilling}>
-                    <MicOff size={18} />
-                    <span>{lang === 'kn' ? 'ನಿಲ್ಲಿಸಿ / ಪರಿಶೀಲಿಸಿ' : 'Stop & Review'}</span>
-                  </button>
-                ) : (
+                {isMicIdle ? (
                   <button type="button" className="btn-primary" onClick={startVoiceBilling}>
                     <Mic size={18} />
-                    <span>{lang === 'kn' ? 'ಹೊಸ ಬಿಲ್ / New Bill' : 'New Bill / ಹೊಸ ಬಿಲ್'}</span>
+                    <span>{lang === 'kn' ? 'ರೆಕಾರ್ಡಿಂಗ್ ಶುರು / Start Mic' : 'Start Recording'}</span>
                   </button>
+                ) : isMicPaused ? (
+                  <>
+                    <button type="button" className="btn-primary" onClick={resumeVoiceBilling}>
+                      <Play size={18} />
+                      <span>{lang === 'kn' ? 'ಮುಂದುವರಿಸಿ / Resume' : 'Resume Mic'}</span>
+                    </button>
+                    <button type="button" className="btn-danger" onClick={stopVoiceBilling}>
+                      <MicOff size={18} />
+                      <span>{lang === 'kn' ? 'ನಿಲ್ಲಿಸಿ / Stop' : 'Stop'}</span>
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button type="button" className="btn-secondary" onClick={pauseVoiceBilling}>
+                      <Pause size={18} />
+                      <span>{lang === 'kn' ? 'ವಿರಾಮ / Pause' : 'Pause'}</span>
+                    </button>
+                    <button type="button" className="btn-danger" onClick={stopVoiceBilling}>
+                      <MicOff size={18} />
+                      <span>{lang === 'kn' ? 'ನಿಲ್ಲಿಸಿ / Stop' : 'Stop'}</span>
+                    </button>
+                  </>
                 )}
 
                 {items.length > 0 && (

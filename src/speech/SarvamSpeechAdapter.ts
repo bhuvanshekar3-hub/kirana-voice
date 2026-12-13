@@ -2,12 +2,50 @@ import { BrowserSpeechAdapter, type SpeechAdapter, type SpeechCallbacks } from '
 import type { LanguageMode } from '../types/billing';
 
 export type Engine = 'Sarvam Saaras v4' | 'Browser Fallback';
-export type SpeechStatus = 'idle' | 'listening' | 'transcribing' | 'fallback';
+export type SpeechStatus = 'idle' | 'listening' | 'paused' | 'transcribing' | 'fallback';
 
 const KEY = (import.meta.env.VITE_SARVAM_API_KEY as string | undefined)?.trim() ?? '';
 const KEYTERMS = ['akki', 'enne', 'sakkare', 'bele', 'haalu', 'kilo', 'litre', 'packet', 'Parle-G', 'Maggi', 'Tata Salt'];
-const SILENCE_MS = 1200;
+const SILENCE_MS = 1400;
 const VOLUME_THRESHOLD = 0.025; // raise if the hall is noisy
+
+/** Instant, zero-latency audio cue using Web Audio API */
+function playCue(type: 'start' | 'pause' | 'stop') {
+  try {
+    const Ctx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+
+    const now = ctx.currentTime;
+    gain.gain.setValueAtTime(0.14, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+
+    if (type === 'start') {
+      // Rising two-tone chime: recording started
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.setValueAtTime(780, now + 0.08);
+    } else if (type === 'pause') {
+      // Soft mid tone: paused
+      osc.frequency.setValueAtTime(440, now);
+    } else {
+      // Falling two-tone chime: recording stopped
+      osc.frequency.setValueAtTime(660, now);
+      osc.frequency.setValueAtTime(420, now + 0.08);
+    }
+
+    osc.start(now);
+    osc.stop(now + 0.19);
+    osc.onended = () => void ctx.close();
+  } catch {
+    // Ignore audio context restrictions if blocked
+  }
+}
 
 export class SarvamSpeechAdapter implements SpeechAdapter {
   readonly providerName = 'Sarvam Saaras v4 + Browser Fallback';
@@ -17,8 +55,9 @@ export class SarvamSpeechAdapter implements SpeechAdapter {
   private browser = new BrowserSpeechAdapter();
   private cb: SpeechCallbacks = {};
   private lang: LanguageMode = 'kn';
-  private run = 0; // bumping this cancels all in-flight work
+  private run = 0;
   private active = false;
+  private paused = false;
   private fellBack = false;
   private started = false;
   private stream: MediaStream | null = null;
@@ -36,12 +75,14 @@ export class SarvamSpeechAdapter implements SpeechAdapter {
   }
 
   startContinuous(lang: LanguageMode, callbacks: SpeechCallbacks) {
-    this.stop();
+    this.stop(true);
     this.lang = lang;
     this.cb = callbacks;
     this.active = true;
+    this.paused = false;
     this.fellBack = false;
     this.started = false;
+    playCue('start');
     if (!KEY || typeof MediaRecorder === 'undefined') {
       this.fallback();
     } else {
@@ -49,13 +90,36 @@ export class SarvamSpeechAdapter implements SpeechAdapter {
     }
   }
 
+  pause() {
+    if (!this.active || this.paused) return;
+    this.run += 1;
+    this.paused = true;
+    this.finishDone = null;
+    this.release();
+    this.browser.stop();
+    playCue('pause');
+    this.onStatus('paused');
+  }
+
+  resume() {
+    if (!this.active || !this.paused) return;
+    this.paused = false;
+    playCue('start');
+    if (this.fellBack) {
+      this.fallback();
+    } else {
+      void this.record();
+    }
+  }
+
   private async record() {
+    if (this.paused || !this.active) return;
     const run = this.run;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true },
       });
-      if (run !== this.run) {
+      if (run !== this.run || this.paused) {
         stream.getTracks().forEach((t) => t.stop());
         return;
       }
@@ -73,10 +137,9 @@ export class SarvamSpeechAdapter implements SpeechAdapter {
         if (e.data.size > 0) chunks.push(e.data);
       };
       recorder.onstop = () => {
-        if (run !== this.run) return;
+        if (run !== this.run || this.paused) return;
         const send = heard || this.finishDone !== null;
         this.release();
-        // Force plain 'audio/webm' MIME header because Sarvam rejects 'audio/webm;codecs=opus'
         if (send) void this.send(new Blob(chunks, { type: 'audio/webm' }), run);
         else void this.record();
       };
@@ -108,7 +171,7 @@ export class SarvamSpeechAdapter implements SpeechAdapter {
       }
     } catch (err) {
       console.warn('Recording failed', err);
-      if (run === this.run) this.fallback();
+      if (run === this.run && !this.paused) this.fallback();
     }
   }
 
@@ -133,7 +196,7 @@ export class SarvamSpeechAdapter implements SpeechAdapter {
       const json = (await res.json()) as { transcript?: string };
       if (run !== this.run) return;
       const text = json.transcript?.trim();
-      this.onStatus(this.finishDone ? 'idle' : 'listening', 'Sarvam Saaras v4');
+      this.onStatus(this.finishDone ? 'idle' : this.paused ? 'paused' : 'listening', 'Sarvam Saaras v4');
       if (text) this.cb.onFinal?.(text);
       this.settle(run);
     } catch (err) {
@@ -150,13 +213,12 @@ export class SarvamSpeechAdapter implements SpeechAdapter {
     }
   }
 
-  // If onFinal called speak() or stop(), run has changed and that call now owns the mic.
   private settle(run: number) {
     const done = this.finishDone;
     this.finishDone = null;
     if (run !== this.run) return;
     if (done) done();
-    else if (this.active) void this.record();
+    else if (this.active && !this.paused) void this.record();
   }
 
   private fallback() {
@@ -164,7 +226,6 @@ export class SarvamSpeechAdapter implements SpeechAdapter {
     this.release();
     this.fellBack = true;
     this.onStatus('fallback', 'Browser Fallback');
-    // Recorded audio cannot be replayed into Web Speech, so the speaker must repeat.
     this.browser.startContinuous(this.lang, {
       ...this.cb,
       onFinal: (t) => {
@@ -174,13 +235,13 @@ export class SarvamSpeechAdapter implements SpeechAdapter {
     });
   }
 
-  /** Stop button: transcribe what has been recorded, then call done. */
   finish(done: () => void) {
-    if (!this.fellBack && this.recorder?.state === 'recording') {
+    playCue('stop');
+    if (!this.fellBack && !this.paused && this.recorder?.state === 'recording') {
       this.finishDone = done;
       this.recorder.stop();
     } else {
-      this.stop();
+      this.stop(true);
       done();
     }
   }
@@ -195,12 +256,15 @@ export class SarvamSpeechAdapter implements SpeechAdapter {
     this.audio = null;
   }
 
-  stop() {
+  stop(silent = false) {
+    const wasActive = this.active;
     this.run += 1;
     this.active = false;
+    this.paused = false;
     this.finishDone = null;
     this.release();
     this.browser.stop();
+    if (wasActive && !silent) playCue('stop');
     this.onStatus('idle');
   }
 
@@ -214,7 +278,7 @@ export class SarvamSpeechAdapter implements SpeechAdapter {
     const resume = () => {
       if (resumed || run !== this.run) return;
       resumed = true;
-      if (this.active) void this.record();
+      if (this.active && !this.paused) void this.record();
     };
     if (!('speechSynthesis' in window)) return resume();
     window.speechSynthesis.cancel();
