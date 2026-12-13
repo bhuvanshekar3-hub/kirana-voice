@@ -9,41 +9,32 @@ const KEYTERMS = ['akki', 'enne', 'sakkare', 'bele', 'haalu', 'kilo', 'litre', '
 const SILENCE_MS = 1400;
 const VOLUME_THRESHOLD = 0.025; // raise if the hall is noisy
 
-/** Instant, zero-latency audio cue using Web Audio API */
-function playCue(type: 'start' | 'pause' | 'stop') {
+/** Speaks a crisp single-word status cue ("Recording", "Paused", "Stopped") and invokes `after` once done */
+function announceCue(phrase: 'Recording' | 'Paused' | 'Stopped', after?: () => void) {
+  let finished = false;
+  const done = () => {
+    if (finished) return;
+    finished = true;
+    after?.();
+  };
+
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+    done();
+    return;
+  }
+
   try {
-    const Ctx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (!Ctx) return;
-    const ctx = new Ctx();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-
-    const now = ctx.currentTime;
-    gain.gain.setValueAtTime(0.14, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
-
-    if (type === 'start') {
-      // Rising two-tone chime: recording started
-      osc.frequency.setValueAtTime(520, now);
-      osc.frequency.setValueAtTime(780, now + 0.08);
-    } else if (type === 'pause') {
-      // Soft mid tone: paused
-      osc.frequency.setValueAtTime(440, now);
-    } else {
-      // Falling two-tone chime: recording stopped
-      osc.frequency.setValueAtTime(660, now);
-      osc.frequency.setValueAtTime(420, now + 0.08);
-    }
-
-    osc.start(now);
-    osc.stop(now + 0.19);
-    osc.onended = () => void ctx.close();
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(phrase);
+    utterance.lang = 'en-IN';
+    utterance.rate = 1.25; // brisk, snappy response so the user isn't waiting
+    utterance.volume = 0.95;
+    utterance.onend = done;
+    utterance.onerror = done;
+    window.setTimeout(done, 1100); // hard safety fallback so recording never stalls
+    window.speechSynthesis.speak(utterance);
   } catch {
-    // Ignore audio context restrictions if blocked
+    done();
   }
 }
 
@@ -82,12 +73,17 @@ export class SarvamSpeechAdapter implements SpeechAdapter {
     this.paused = false;
     this.fellBack = false;
     this.started = false;
-    playCue('start');
-    if (!KEY || typeof MediaRecorder === 'undefined') {
-      this.fallback();
-    } else {
-      void this.record();
-    }
+    const run = this.run;
+
+    // Speak "Recording" first, then open mic immediately when finished so it doesn't transcribe itself
+    announceCue('Recording', () => {
+      if (!this.active || this.paused || run !== this.run) return;
+      if (!KEY || typeof MediaRecorder === 'undefined') {
+        this.fallback();
+      } else {
+        void this.record();
+      }
+    });
   }
 
   pause() {
@@ -97,19 +93,23 @@ export class SarvamSpeechAdapter implements SpeechAdapter {
     this.finishDone = null;
     this.release();
     this.browser.stop();
-    playCue('pause');
     this.onStatus('paused');
+    announceCue('Paused');
   }
 
   resume() {
     if (!this.active || !this.paused) return;
     this.paused = false;
-    playCue('start');
-    if (this.fellBack) {
-      this.fallback();
-    } else {
-      void this.record();
-    }
+    const run = this.run;
+
+    announceCue('Recording', () => {
+      if (!this.active || this.paused || run !== this.run) return;
+      if (this.fellBack) {
+        this.fallback();
+      } else {
+        void this.record();
+      }
+    });
   }
 
   private async record() {
@@ -236,7 +236,7 @@ export class SarvamSpeechAdapter implements SpeechAdapter {
   }
 
   finish(done: () => void) {
-    playCue('stop');
+    announceCue('Stopped');
     if (!this.fellBack && !this.paused && this.recorder?.state === 'recording') {
       this.finishDone = done;
       this.recorder.stop();
@@ -264,7 +264,7 @@ export class SarvamSpeechAdapter implements SpeechAdapter {
     this.finishDone = null;
     this.release();
     this.browser.stop();
-    if (wasActive && !silent) playCue('stop');
+    if (wasActive && !silent) announceCue('Stopped');
     this.onStatus('idle');
   }
 
